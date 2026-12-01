@@ -1,12 +1,32 @@
 <?php
 
 // Acceptance tests for the Student Course Management REST API.
-// Run inside the PHP container:
+// Laravel is the default target; Stage 1 can be selected with TEST_IMPLEMENTATION=stage1.
 // docker compose exec php php tests/acceptance.php
 
-require __DIR__ . '/../code/config/database.php';
+$testImplementation = getenv('TEST_IMPLEMENTATION') ?: 'laravel';
+$apiBaseUrl = getenv('API_BASE_URL');
 
-$apiUrl = 'http://nginx/api';
+$usersTable = 'users';
+$tokensTable = 'api_tokens';
+
+if ($testImplementation === 'laravel') {
+    $apiUrl = rtrim($apiBaseUrl ?: 'http://nginx/api', '/');
+    $laravelAppPath = getenv('LARAVEL_APP_PATH') ?: __DIR__ . '/../code/laravel';
+    $laravelAppPath = rtrim($laravelAppPath, '/');
+    require_once $laravelAppPath . '/vendor/autoload.php';
+    $laravelApp = require $laravelAppPath . '/bootstrap/app.php';
+    $laravelApp->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+} elseif ($testImplementation === 'stage1') {
+    if ($apiBaseUrl === false || trim($apiBaseUrl) === '') {
+        throw new InvalidArgumentException('API_BASE_URL is required for Stage 1 acceptance tests');
+    }
+
+    $apiUrl = rtrim($apiBaseUrl, '/');
+    require __DIR__ . '/../code/config/database.php';
+} else {
+    throw new InvalidArgumentException('TEST_IMPLEMENTATION must be "laravel" or "stage1"');
+}
 $passed = 0;
 $failed = 0;
 
@@ -916,31 +936,43 @@ foreach ($protectedRoutes as $route) {
 
 $expiredToken = bin2hex(random_bytes(32));
 $expiredTokenHash = hash('sha256', $expiredToken);
+$testUserId = null;
 
 // Find the acceptance-test student's database ID.
-$userStatement = $pdo->prepare(
-    'SELECT id FROM users WHERE email = :email'
-);
+if ($testImplementation === 'laravel') {
+    $testUserId = \App\Models\User::query()
+        ->where('email', $email)
+        ->value('id');
+} else {
+    $userStatement = $pdo->prepare(
+        "SELECT id FROM {$usersTable} WHERE email = :email"
+    );
+    $userStatement->execute(['email' => $email]);
+    $testUser = $userStatement->fetch(PDO::FETCH_ASSOC);
+    $testUserId = $testUser['id'] ?? null;
+}
 
-$userStatement->execute(['email' => $email]);
-
-$testUser = $userStatement->fetch(PDO::FETCH_ASSOC);
-
-if (!$testUser) {
+if ($testUserId === null) {
     echo "Could not find the acceptance-test user for expired-token test." . PHP_EOL;
     exit(1);
 }
 
-// Insert an expired token for this student.
-$tokenStatement = $pdo->prepare(
-    'INSERT INTO api_tokens (user_id, token_hash, expires_at)
-     VALUES (:user_id, :token_hash, DATE_SUB(NOW(), INTERVAL 1 DAY))'
-);
-
-$tokenStatement->execute([
-    'user_id' => (int) $testUser['id'],
-    'token_hash' => $expiredTokenHash
-]);
+if ($testImplementation === 'laravel') {
+    \App\Models\ApiToken::create([
+        'user_id' => $testUserId,
+        'token_hash' => $expiredTokenHash,
+        'expires_at' => now()->subDay(),
+    ]);
+} else {
+    $tokenStatement = $pdo->prepare(
+        "INSERT INTO {$tokensTable} (user_id, token_hash, expires_at)
+         VALUES (:user_id, :token_hash, DATE_SUB(NOW(), INTERVAL 1 DAY))"
+    );
+    $tokenStatement->execute([
+        'user_id' => (int) $testUserId,
+        'token_hash' => $expiredTokenHash,
+    ]);
+}
 
 $expiredRequest = sendRequest(
     '/courses',

@@ -2,6 +2,7 @@
 .env
 .env.*
 !code/.env.example
+!code/laravel/.env.example
 
 # macOS files
 .DS_Store

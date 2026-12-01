@@ -2,11 +2,9 @@
 
 ## Project Overview
 
-The Student Course Management REST API is a PHP and MySQL-based application developed for CSC640. It provides REST API functionality for student registration, authentication, course management, and assignment management.
+The active Student Course Management REST API is implemented with Laravel and MySQL. It provides student registration, authentication, course management, and assignment management.
 
-The project uses PHP, MySQL, NGINX, and Docker Compose to provide a containerized API environment.
-
-Stage 1 has been completed. Stage 2 will extend the project using Laravel, Eloquent ORM, database migrations, Docker, automation and DevOps practices, Hugo, and GitHub.io deployment.
+The completed Stage 1 PHP API is retained as a comparison baseline for the acceptance tests. The Docker Compose application serves only the Laravel API; NGINX is its web server, not a separate API implementation.
 
 ## Project Technologies
 
@@ -21,7 +19,7 @@ Stage 1 has been completed. Stage 2 will extend the project using Laravel, Eloqu
 - Hugo (Stage 2)
 - GitHub and GitHub.io (Stage 2)
 
-## Project Features — Stage 1
+## Project Features — Laravel API
 
 ### Student Authentication
 
@@ -81,25 +79,23 @@ Missing bearer tokens return `401`; malformed, invalid, expired, or revoked toke
 
 ## Project Architecture
 
-The Stage 1 application uses:
+The active Laravel application uses:
 
-- **PHP:** Handles API requests and application logic.
-- **MySQL:** Stores student, course, assignment, and authentication data.
-- **NGINX:** Serves API requests.
-- **Docker Compose:** Runs the PHP, MySQL, and NGINX services.
+- **Laravel/PHP:** Routes requests to controllers; Eloquent models and relationships handle application data.
+- **MySQL:** Stores Laravel users, courses, assignments, and hashed bearer tokens.
+- **NGINX:** Serves Laravel's `public/` directory and forwards PHP requests to PHP-FPM.
+- **Docker Compose:** Runs Laravel's PHP-FPM service, MySQL, and NGINX.
 
 ### Database
 
-The database is named `student_management`.
-
-Main database tables include:
+The database is named `student_management`. Laravel migrations create the original table names:
 
 - `users`
 - `courses`
 - `assignments`
 - `api_tokens`
 
-The database schema is in `code/database/schema.sql`. Connection credentials are supplied through the ignored `code/.env` file; see `code/.env.example` for the required variable names.
+The Stage 1 schema remains in `code/database/schema.sql` as a reference and is not loaded by Docker Compose; Laravel migrations own the active schema. Connection credentials are supplied through the ignored `code/.env` file; see `code/.env.example` for the required variable names.
 
 ## Repository Structure
 
@@ -109,9 +105,15 @@ The repository includes the following organization:
 csc640-project/
 │
 ├── code/
+│   ├── laravel/
+│   │   ├── app/
+│   │   ├── database/migrations/
+│   │   ├── routes/api.php
+│   │   ├── composer.json
+│   │   └── run.sh
 │   ├── src/
 │   │   ├── index.php
-│   │   └── test.html
+│   │   └── test.html               # Stage 1 comparison source
 │   ├── config/
 │   │   └── database.php
 │   ├── database/
@@ -133,7 +135,8 @@ csc640-project/
 │
 ├── tests/
 │   ├── acceptance.php
-│   └── stage1-test-results.md
+│   ├── stage1-test-results.md
+│   └── stage2-laravel-test-results.md
 │
 ├── .dockerignore
 ├── acceptance.md
@@ -159,36 +162,29 @@ Install the following tools:
 git clone https://github.com/kalkidantesfaye34-svg/csc640-project.git
 
 cd csc640-project
-cd code
 ```
 
-### Build and Start the Application
+### Build and Start the Laravel Application
 
-Create a local environment file from the example and replace both sample passwords with unique values:
+From the repository root, start the Laravel application and its acceptance tests:
 
 ```bash
-cp .env.example .env
+./code/laravel/run.sh
 ```
 
-Keep `.env` private; it is ignored by Git. Then, from the `code/` directory, start the services:
+On the first run, the script creates `code/.env` from the example and stops. Set unique database passwords in that file and run the script again. It creates the Laravel environment file if needed, runs migrations, and starts the MySQL, PHP-FPM, and NGINX services.
 
-```bash
-docker compose up -d --build
-```
-
-This starts the PHP, MySQL, and NGINX containers.
-
-For a fresh setup, no manual database-user creation is needed. Docker Compose initializes the database and application user when it creates the MySQL data volume.
+For a fresh setup, Compose initializes the database and application user when it creates the MySQL data volume.
 
 ### Access the Application
 
-Open the following address in your browser:
+The active API is served through NGINX at:
 
 ```text
-http://localhost:8080/test.html
+http://localhost:8080/api
 ```
 
-This opens the HTML/JavaScript API testing page.
+The Stage 1 `test.html` page is retained as a reference and is not served by the active application.
 
 ### Stop the Application
 
@@ -211,15 +207,29 @@ If the user already exists but its password differs from `DB_PASSWORD`, use `ALT
 
 ## Testing
 
-Run the automated acceptance tests from `code/`:
+Run the Laravel acceptance tests from `code/` after starting the application:
 
 ```bash
 docker compose exec php php ../tests/acceptance.php
 ```
 
-The latest recorded run passed **68 checks with 0 failures**. The suite covers authentication, logout and token revocation, CRUD operations, validation failures, token errors, and ownership checks. See [stage1-test-results.md](./tests/stage1-test-results.md) for the run details.
+The suite targets Laravel by default and covers authentication, logout and token revocation, CRUD operations, validation failures, token errors, and ownership checks. See [stage2-laravel-test-results.md](./tests/stage2-laravel-test-results.md) for the side-by-side results; Stage 1 remains the comparison baseline.
 
-The browser-based test page can also be used to test API functionality.
+## Stage 2 — Laravel API
+
+The Laravel implementation in `code/laravel/` is the only API served by the project. It uses Laravel routes, controllers, Eloquent models, and migrations, with the original Stage 1 table names.
+
+Laravel authentication issues opaque 64-character Bearer tokens, stores only their SHA-256 hashes, expires them after 24 hours, and revokes them on logout.
+
+Run the Laravel application and its acceptance tests with:
+
+```bash
+./code/laravel/run.sh
+```
+
+The script starts MySQL, PHP-FPM, and NGINX; runs Laravel migrations; waits for Laravel to respond through NGINX; and runs the acceptance checks against Laravel. NGINX serves only Laravel. The Stage 1 PHP source remains in the repository for rubric comparison but is not exposed as an API.
+
+The Laravel acceptance results and comparison with Stage 1 are in [tests/stage2-laravel-test-results.md](./tests/stage2-laravel-test-results.md).
 
 ## Documentation
 
@@ -237,7 +247,7 @@ See the `presentation/`, `plan/`, and `tests/` folders.
 
 ## Project Milestones
 
-### Stage 1 — Completed
+### Stage 1 — Completed (comparison baseline)
 
 - Set up PHP, MySQL, NGINX, and Docker Compose.
 - Implemented student registration and login.
@@ -250,9 +260,9 @@ See the `presentation/`, `plan/`, and `tests/` folders.
 - Prepared automated acceptance tests.
 - Created API tutorial documentation.
 
-### Stage 2 — Planned
+### Stage 2 — In Progress (active Laravel API)
 
-Stage 2 will focus on:
+Stage 2 reimplements the API using:
 
 1. Laravel framework and MVC architecture.
 2. Laravel routes and controllers.
@@ -288,6 +298,7 @@ I used ChatGPT (OpenAI) for assistance with portions of the PHP code, code examp
 ## Current Project Status
 
 - **Stage 1:** Completed.
-- **Stage 2:** Planned / Not yet completed.
+- **Stage 2 Milestone 1 — Laravel API:** Completed November 30, 2026.
+- **Stage 2 Milestone 2 — Automation, Docker, and documentation:** Planned.
 
-The project will continue with Laravel, ORM, Docker, automation and DevOps, Hugo, and GitHub.io deployment.
+The remaining Stage 2 work focuses on Docker, automation and DevOps, Hugo, and GitHub Pages deployment.
