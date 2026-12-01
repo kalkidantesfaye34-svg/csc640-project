@@ -86,6 +86,46 @@
             margin-bottom: 10px;
         }
 
+        #status.status-success {
+            color: #237a3b;
+        }
+
+        #status.status-error {
+            color: #a94442;
+        }
+
+        #status.status-warning {
+            color: #8a6500;
+        }
+
+        #status.status-info {
+            color: #355c7d;
+        }
+
+        .field-control {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 6px 0 10px;
+        }
+
+        .field-control input[type="checkbox"] {
+            width: auto;
+            margin: 0;
+            accent-color: #355c7d;
+        }
+
+        .field-control label {
+            color: #666;
+            font-size: 13px;
+        }
+
+        .created-id {
+            color: #237a3b;
+            font-size: 13px;
+            margin: 8px 0;
+        }
+
         pre {
             background-color: #f1f1f1;
             border: 1px solid #ddd;
@@ -138,6 +178,7 @@
         <input type="password" id="loginPassword" placeholder="Password">
 
         <button onclick="loginStudent()">Login</button>
+        <button id="logoutButton" onclick="logoutStudent()" disabled>Log Out</button>
 
         <p class="note" id="loginStatus">Not logged in.</p>
     </div>
@@ -168,6 +209,10 @@
                class="id-input" placeholder="Enter Course ID">
 
         <button onclick="getCourse()">Get Course by ID</button>
+        <p class="created-id" id="createdCourseId">No course created yet.</p>
+        <button id="useCreatedCourseId" onclick="useCreatedCourseId()" disabled>
+            Use Created Course ID
+        </button>
 
         <h3>Update Course</h3>
 
@@ -176,6 +221,10 @@
 
         <input type="text" id="updateCourseCode"
                placeholder="New course code">
+        <div class="field-control">
+            <input type="checkbox" id="updateCourseCodeNull">
+            <label for="updateCourseCodeNull">Set course code to null</label>
+        </div>
 
         <button onclick="updateCourse()">Update Course</button>
 
@@ -223,6 +272,10 @@
                class="id-input" placeholder="Enter Assignment ID">
 
         <button onclick="getAssignment()">Get Assignment by ID</button>
+        <p class="created-id" id="createdAssignmentId">No assignment created yet.</p>
+        <button id="useCreatedAssignmentId" onclick="useCreatedAssignmentId()" disabled>
+            Use Created Assignment ID
+        </button>
 
         <h3>Update Assignment and Grade</h3>
 
@@ -231,11 +284,23 @@
 
         <input type="text" id="updateAssignmentDescription"
                placeholder="New description">
+        <div class="field-control">
+            <input type="checkbox" id="updateAssignmentDescriptionNull">
+            <label for="updateAssignmentDescriptionNull">Set description to null</label>
+        </div>
 
         <input type="date" id="updateAssignmentDueDate">
+        <div class="field-control">
+            <input type="checkbox" id="updateAssignmentDueDateNull">
+            <label for="updateAssignmentDueDateNull">Set due date to null</label>
+        </div>
 
         <input type="number" id="updateAssignmentGrade"
                placeholder="New grade (0-100)" min="0" max="100">
+        <div class="field-control">
+            <input type="checkbox" id="updateAssignmentGradeNull">
+            <label for="updateAssignmentGradeNull">Set grade to null</label>
+        </div>
 
         <button onclick="updateAssignment()">Update Assignment</button>
 
@@ -261,11 +326,45 @@
 
     const API_URL = "/api";
     let loginToken = "";
+    let lastCreatedCourseId = null;
+    let lastCreatedAssignmentId = null;
 
     // Display API response
     function showResponse(statusCode, responseData) {
-        document.getElementById("status").textContent =
-            "HTTP Status: " + statusCode;
+        const statusElement = document.getElementById("status");
+        statusElement.className = "";
+
+        let label = "Response";
+
+        if (typeof statusCode === "number") {
+            if (statusCode >= 200 && statusCode < 300) {
+                label = "Success";
+                statusElement.classList.add("status-success");
+            } else if (statusCode === 400 || statusCode === 401 ||
+                       statusCode === 403 || statusCode === 404 ||
+                       statusCode === 409) {
+                label = "Error";
+                statusElement.classList.add("status-error");
+            } else if (statusCode >= 500) {
+                label = "Server Error";
+                statusElement.classList.add("status-error");
+            } else {
+                label = "Error";
+                statusElement.classList.add("status-error");
+            }
+        } else if (statusCode === "Input Error" || statusCode === "Not logged in") {
+            label = statusCode;
+            statusElement.classList.add("status-warning");
+        } else if (statusCode === "Error") {
+            label = "Network Error";
+            statusElement.classList.add("status-error");
+        } else {
+            label = statusCode;
+            statusElement.classList.add("status-info");
+        }
+
+        statusElement.textContent =
+            label + " - HTTP Status: " + statusCode;
 
         document.getElementById("response").textContent =
             JSON.stringify(responseData, null, 2);
@@ -295,20 +394,38 @@
             const response = await fetch(API_URL + path, options);
             const responseText = await response.text();
 
-            let responseData;
+            let responseData = null;
 
-            try {
-                responseData = JSON.parse(responseText);
-            } catch {
+            if (responseText !== "") {
+                try {
+                    responseData = JSON.parse(responseText);
+                } catch {
+                    responseData = {
+                        message: responseText
+                    };
+                }
+            } else if (response.status === 204) {
+                let successMessage = "Request completed successfully.";
+
+                if (path === "/logout") {
+                    successMessage = "Logout successful. Token revoked.";
+                } else if (path.startsWith("/courses/")) {
+                    successMessage = "Course deleted successfully.";
+                } else if (path.startsWith("/assignments/")) {
+                    successMessage = "Assignment deleted successfully.";
+                }
+
                 responseData = {
-                    message: responseText || "No response received."
+                    message: successMessage
                 };
             }
 
             // Hide the actual login token from displayed results
-            const displayData = { ...responseData };
+            const displayData = responseData && typeof responseData === "object"
+                ? { ...responseData }
+                : responseData;
 
-            if (path === "/login" && displayData.token) {
+            if (path === "/login" && displayData && displayData.token) {
                 delete displayData.token;
             }
 
@@ -356,6 +473,19 @@
         return value;
     }
 
+    function useCreatedCourseId() {
+        if (lastCreatedCourseId !== null) {
+            document.getElementById("courseId").value = lastCreatedCourseId;
+            document.getElementById("assignmentCourseId").value = lastCreatedCourseId;
+        }
+    }
+
+    function useCreatedAssignmentId() {
+        if (lastCreatedAssignmentId !== null) {
+            document.getElementById("assignmentId").value = lastCreatedAssignmentId;
+        }
+    }
+
     // 1. Register student
     async function registerStudent() {
         const data = {
@@ -389,15 +519,39 @@
 
         if (result && result.data && result.data.token) {
             loginToken = result.data.token;
+            document.getElementById("logoutButton").disabled = false;
 
             document.getElementById("loginStatus").textContent =
                 "Logged in successfully.";
 
         } else {
             loginToken = "";
+            document.getElementById("logoutButton").disabled = true;
 
             document.getElementById("loginStatus").textContent =
                 "Login failed. Check your credentials.";
+        }
+    }
+
+    // Log out and revoke the current bearer token
+    async function logoutStudent() {
+        if (!requireLogin()) return;
+
+        const result = await sendRequest("/logout", "POST", null, true);
+
+        if (result && result.status === 204) {
+            loginToken = "";
+            document.getElementById("logoutButton").disabled = true;
+            document.getElementById("loginStatus").textContent =
+                "Logged out.";
+            return;
+        }
+
+        if (result && (result.status === 401 || result.status === 403)) {
+            loginToken = "";
+            document.getElementById("logoutButton").disabled = true;
+            document.getElementById("loginStatus").textContent =
+                "Session expired. Please log in again.";
         }
     }
 
@@ -414,15 +568,19 @@
             "/courses", "POST", data, true
         );
 
-        // API response returns course.id
+        // The API response returns course_id.
         const courseId =
             result && result.data && result.data.course
                 ? result.data.course.id
                 : (result && result.data ? result.data.course_id : null);
 
         if (result && result.status === 201 && courseId) {
+            lastCreatedCourseId = courseId;
             document.getElementById("courseId").value = courseId;
             document.getElementById("assignmentCourseId").value = courseId;
+            document.getElementById("createdCourseId").textContent =
+                "Created Course ID: " + courseId;
+            document.getElementById("useCreatedCourseId").disabled = false;
         }
     }
 
@@ -462,7 +620,11 @@
             document.getElementById("updateCourseCode").value.trim();
 
         if (name !== "") data.course_name = name;
-        if (code !== "") data.course_code = code;
+        if (document.getElementById("updateCourseCodeNull").checked) {
+            data.course_code = null;
+        } else if (code !== "") {
+            data.course_code = code;
+        }
 
         if (Object.keys(data).length === 0) {
             showResponse("Input Error", {
@@ -522,7 +684,11 @@
                 : (result && result.data ? result.data.assignment_id : null);
 
         if (result && result.status === 201 && assignmentId) {
+            lastCreatedAssignmentId = assignmentId;
             document.getElementById("assignmentId").value = assignmentId;
+            document.getElementById("createdAssignmentId").textContent =
+                "Created Assignment ID: " + assignmentId;
+            document.getElementById("useCreatedAssignmentId").disabled = false;
         }
     }
 
@@ -568,10 +734,19 @@
             document.getElementById("updateAssignmentGrade").value;
 
         if (title !== "") data.title = title;
-        if (description !== "") data.description = description;
-        if (dueDate !== "") data.due_date = dueDate;
-
-        if (grade !== "") {
+        if (document.getElementById("updateAssignmentDescriptionNull").checked) {
+            data.description = null;
+        } else if (description !== "") {
+            data.description = description;
+        }
+        if (document.getElementById("updateAssignmentDueDateNull").checked) {
+            data.due_date = null;
+        } else if (dueDate !== "") {
+            data.due_date = dueDate;
+        }
+        if (document.getElementById("updateAssignmentGradeNull").checked) {
+            data.grade = null;
+        } else if (grade !== "") {
             data.grade = Number(grade);
         }
 

@@ -58,7 +58,7 @@ function validGrade($grade): bool
 // AUTHENTICATE STUDENT USING BEARER TOKEN
 // =====================================
 
-function authenticate(PDO $pdo): int
+function getBearerToken(): string
 {
     $authorization = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
 
@@ -69,11 +69,20 @@ function authenticate(PDO $pdo): int
             ?? '';
     }
 
-    if (!preg_match('/^Bearer\s+([a-f0-9]{64})$/i', trim($authorization), $matches)) {
-        respond(401, ["error" => "Missing or invalid bearer token"]);
+    if (trim($authorization) === '') {
+        respond(401, ["error" => "Missing bearer token"]);
     }
 
-    $tokenHash = hash('sha256', $matches[1]);
+    if (!preg_match('/^Bearer\s+([a-f0-9]{64})$/i', trim($authorization), $matches)) {
+        respond(403, ["error" => "Invalid or expired bearer token"]);
+    }
+
+    return $matches[1];
+}
+
+function authenticate(PDO $pdo): int
+{
+    $tokenHash = hash('sha256', getBearerToken());
 
     $statement = $pdo->prepare(
         "SELECT user_id
@@ -89,7 +98,7 @@ function authenticate(PDO $pdo): int
     $token = $statement->fetch(PDO::FETCH_ASSOC);
 
     if (!$token) {
-        respond(401, ["error" => "Invalid or expired bearer token"]);
+        respond(403, ["error" => "Invalid or expired bearer token"]);
     }
 
     return (int) $token['user_id'];
@@ -223,6 +232,37 @@ if ($path === '/api/login' && $method === 'POST') {
     } catch (PDOException $e) {
         error_log("LOGIN ERROR: " . $e->getMessage());
         respond(500, ['error' => 'Login failed']);
+    }
+}
+
+// =====================================
+// LOG OUT THE CURRENT STUDENT
+// POST /api/logout
+// =====================================
+
+if ($path === '/api/logout' && $method === 'POST') {
+
+    $tokenHash = hash('sha256', getBearerToken());
+
+    try {
+        $statement = $pdo->prepare(
+            "DELETE FROM api_tokens
+             WHERE token_hash = :token_hash
+             AND expires_at > NOW()"
+        );
+
+        $statement->execute(['token_hash' => $tokenHash]);
+
+        if ($statement->rowCount() === 0) {
+            respond(403, ["error" => "Invalid or expired bearer token"]);
+        }
+
+        http_response_code(204);
+        exit;
+
+    } catch (PDOException $e) {
+        error_log("LOGOUT ERROR: " . $e->getMessage());
+        respond(500, ['error' => 'Logout failed']);
     }
 }
 
@@ -440,7 +480,8 @@ if (preg_match('#^/api/courses/([1-9][0-9]*)$#', $path, $matches)
             respond(404, ["error" => "Course not found"]);
         }
 
-        respond(200, ["message" => "Course deleted successfully"]);
+        http_response_code(204);
+        exit;
 
     } catch (PDOException $e) {
         respond(500, ["error" => "Could not delete course"]);
@@ -567,7 +608,7 @@ if ($path === '/api/assignments' && $method === 'POST') {
         ]);
 
         if (!$check->fetch()) {
-            respond(404, ["error" => "Course not found"]);
+            respond(400, ["error" => "Course not found"]);
         }
 
         $statement = $pdo->prepare(
@@ -718,7 +759,8 @@ if (preg_match('#^/api/assignments/([1-9][0-9]*)$#', $path, $matches)
             respond(404, ["error" => "Assignment not found"]);
         }
 
-        respond(200, ["message" => "Assignment deleted successfully"]);
+        http_response_code(204);
+        exit;
 
     } catch (PDOException $e) {
         respond(500, ["error" => "Could not delete assignment"]);
