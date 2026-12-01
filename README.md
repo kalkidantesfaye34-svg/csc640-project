@@ -175,6 +175,23 @@ From the repository root, start the Laravel application and its acceptance tests
 On the first run, the script creates `code/.env` from the example and stops. Set unique database passwords in that file and run the script again. It creates the Laravel environment file if needed, runs migrations, and starts the MySQL, PHP-FPM, and NGINX services.
 
 For a fresh setup, Compose initializes the database and application user when it creates the MySQL data volume.
+The default published ports are `8080` for the API and `3306` for MySQL. Set `APP_HTTP_PORT` or `MYSQL_PUBLISHED_PORT` in `code/.env` if those host ports are already in use.
+
+### Purpose of `run.sh`
+
+[`code/laravel/run.sh`](./code/laravel/run.sh) is the project's repeatable setup and verification entry point. It checks the environment configuration and Composer dependencies, starts the MySQL, PHP-FPM, and NGINX services, waits until Laravel's configured MySQL credentials can connect, generates `APP_KEY` if needed, applies Laravel migrations, then waits for the `/up` health endpoint through NGINX before running the Laravel acceptance tests. It uses Laravel migrations for schema changes; the PDO probe only checks database connectivity.
+
+The script uses Bash's strict error options so failed setup steps are not silently ignored. It uses Docker Compose to start services and execute commands inside the PHP container, and Laravel's migration and health-check mechanisms to verify that the application is ready before acceptance tests run.
+
+References:
+
+- [GNU Bash manual: The `set` builtin](https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html)
+- [Composer CLI: `install`](https://getcomposer.org/doc/03-cli.md#install-i)
+- [Docker Compose: `up`](https://docs.docker.com/reference/cli/docker/compose/up/) and [`exec`](https://docs.docker.com/reference/cli/docker/compose/exec/)
+- [PHP manual: `PDO::__construct`](https://www.php.net/manual/en/pdo.construct.php)
+- [Laravel 12: Database migrations](https://laravel.com/docs/12.x/migrations)
+- [Laravel 12: Deployment health route](https://laravel.com/docs/12.x/deployment#the-health-route)
+- [Laravel 12: Encryption key configuration](https://laravel.com/docs/12.x/encryption#using-the-encrypter)
 
 ### Access the Application
 
@@ -189,8 +206,10 @@ The Stage 1 `test.html` page is retained as a reference and is not served by the
 ### Stop the Application
 
 ```bash
-docker compose down
+docker compose --env-file code/.env -f code/docker-compose.yml down
 ```
+
+This stops and removes the containers and network but preserves the database volume.
 
 ### Existing Database Volume
 

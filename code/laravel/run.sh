@@ -5,6 +5,7 @@ LARAVEL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CODE_DIR="$(dirname "$LARAVEL_DIR")"
 CODE_ENV="$CODE_DIR/.env"
 COMPOSE_FILE="$CODE_DIR/docker-compose.yml"
+COMPOSER_STATE="$LARAVEL_DIR/vendor/composer/installed.json"
 
 if [[ ! -f "$CODE_ENV" ]]; then
     cp "$CODE_DIR/.env.example" "$CODE_ENV"
@@ -21,7 +22,9 @@ if [[ ! -f "$LARAVEL_DIR/.env" ]]; then
     cp "$LARAVEL_DIR/.env.example" "$LARAVEL_DIR/.env"
 fi
 
-if [[ ! -f "$LARAVEL_DIR/vendor/autoload.php" ]]; then
+if [[ ! -f "$LARAVEL_DIR/vendor/autoload.php" \
+    || "$LARAVEL_DIR/composer.json" -nt "$COMPOSER_STATE" \
+    || "$LARAVEL_DIR/composer.lock" -nt "$COMPOSER_STATE" ]]; then
     docker run --rm \
         --volume "$LARAVEL_DIR:/app" \
         --workdir /app \
