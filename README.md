@@ -27,6 +27,7 @@ Stage 1 has been completed. Stage 2 will extend the project using Laravel, Eloqu
 
 - Student registration
 - Student login
+- Student logout and token revocation
 - Password hashing and verification
 - Bearer-token authentication
 - Token expiration and validation
@@ -53,24 +54,30 @@ Stage 1 has been completed. Stage 2 will extend the project using Laravel, Eloqu
 - Protected API endpoints require bearer-token authentication.
 - Missing and invalid tokens are rejected.
 - Expired tokens are rejected.
+- Logging out revokes the active token.
 - Resource ownership is checked where applicable.
 
 ## API Endpoints
 
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/api/register` | Register a student |
-| POST | `/api/login` | Log in a student |
-| GET | `/api/courses` | Retrieve courses |
-| GET | `/api/courses/{id}` | Retrieve a course |
-| POST | `/api/courses` | Create a course |
-| PUT | `/api/courses/{id}` | Update a course |
-| DELETE | `/api/courses/{id}` | Delete a course |
-| GET | `/api/assignments` | Retrieve assignments |
-| GET | `/api/assignments/{id}` | Retrieve an assignment |
-| POST | `/api/assignments` | Create an assignment |
-| PUT | `/api/assignments/{id}` | Update an assignment |
-| DELETE | `/api/assignments/{id}` | Delete an assignment |
+All course and assignment endpoints require `Authorization: Bearer <token>`.
+
+| Method | Endpoint | Auth | Key request fields | Success response |
+|---|---|---|---|---|
+| POST | `/api/register` | None | `name`, `email`, `password` | `201`: `message`, `user_id` |
+| POST | `/api/login` | None | `email`, `password` | `200`: `token_type`, `token`, `expires_at` |
+| POST | `/api/logout` | Bearer | None | `204`: empty body; revokes token |
+| GET | `/api/courses` | Bearer | None | `200`: `{ "courses": [...] }` |
+| GET | `/api/courses/{id}` | Bearer | Path `id` | `200`: `{ "course": ... }` |
+| POST | `/api/courses` | Bearer | `course_name`, optional `course_code` | `201`: `message`, `course_id` |
+| PUT | `/api/courses/{id}` | Bearer | Optional `course_name`, `course_code` | `200`: `message` |
+| DELETE | `/api/courses/{id}` | Bearer | Path `id` | `204`: empty body |
+| GET | `/api/assignments` | Bearer | None | `200`: `{ "assignments": [...] }` |
+| GET | `/api/assignments/{id}` | Bearer | Path `id` | `200`: `{ "assignment": ... }` |
+| POST | `/api/assignments` | Bearer | `course_id`, `title`; optional `description`, `due_date`, `grade` | `201`: `message`, `assignment_id` |
+| PUT | `/api/assignments/{id}` | Bearer | Optional `title`, `description`, `due_date`, `grade` | `200`: `message` |
+| DELETE | `/api/assignments/{id}` | Bearer | Path `id` | `204`: empty body |
+
+Missing bearer tokens return `401`; malformed, invalid, expired, or revoked tokens return `403`. See [acceptance.md](./acceptance.md) for validation rules and error responses.
 
 ## Project Architecture
 
@@ -92,7 +99,7 @@ Main database tables include:
 - `assignments`
 - `api_tokens`
 
-The database schema is available in the project database files.
+The database schema is in `code/database/schema.sql`. Connection credentials are supplied through the ignored `code/.env` file; see `code/.env.example` for the required variable names.
 
 ## Repository Structure
 
@@ -103,33 +110,38 @@ csc640-project/
 │
 ├── code/
 │   ├── src/
+│   │   ├── index.php
+│   │   └── test.html
 │   ├── config/
+│   │   └── database.php
 │   ├── database/
+│   │   └── schema.sql
 │   ├── nginx/
+│   │   └── default.conf
 │   ├── Dockerfile
 │   ├── docker-compose.yml
-│   └── .dockerignore
+│   └── .env.example
 │
 ├── presentation/
 │   ├── stage1-api-tutorial.md
 │   └── Stage1-api-tutorial.pdf
 │
 ├── plan/
-│   ├── Master_Project_Plan.md
-│   ├── HW4_plan_stage1.md
-│   ├── HW4_plan_stage2.md
-│   └── stage1_evaluation.md
+│   ├── master-plan.md
+│   ├── hw4_plan_stage1.md
+│   ├── hw4_plan_stage2.md
 │
 ├── tests/
 │   ├── acceptance.php
 │   └── stage1-test-results.md
 │
+├── .dockerignore
 ├── acceptance.md
 ├── README.md
 └── .gitignore
 ```
 
-Note: The `code/` folder is reserved for the organized project code and supporting files. The existing root-level Docker configuration and application folders are retained for the current working Docker setup.
+The Docker Compose file is `code/docker-compose.yml`; there is no root-level Compose file.
 
 ## Installation and Setup
 
@@ -147,17 +159,26 @@ Install the following tools:
 git clone https://github.com/kalkidantesfaye34-svg/csc640-project.git
 
 cd csc640-project
+cd code
 ```
 
 ### Build and Start the Application
 
-From the project root directory, run:
+Create a local environment file from the example and replace both sample passwords with unique values:
+
+```bash
+cp .env.example .env
+```
+
+Keep `.env` private; it is ignored by Git. Then, from the `code/` directory, start the services:
 
 ```bash
 docker compose up -d --build
 ```
 
 This starts the PHP, MySQL, and NGINX containers.
+
+For a fresh setup, no manual database-user creation is needed. Docker Compose initializes the database and application user when it creates the MySQL data volume.
 
 ### Access the Application
 
@@ -175,20 +196,28 @@ This opens the HTML/JavaScript API testing page.
 docker compose down
 ```
 
+### Existing Database Volume
+
+This section is only for upgrading an existing deployment. MySQL applies initialization variables only when it creates a new data volume, so a volume created before the application user was configured may not have that user. A reviewer starting with a fresh volume can skip these steps.
+
+If needed, connect to MySQL using the existing administrator account and create the application user, substituting the values from `.env`:
+
+```sql
+CREATE USER IF NOT EXISTS 'student_app'@'%' IDENTIFIED BY 'REPLACE_WITH_DB_PASSWORD';
+GRANT ALL PRIVILEGES ON student_management.* TO 'student_app'@'%';
+```
+
+If the user already exists but its password differs from `DB_PASSWORD`, use `ALTER USER` to update it. Changing `MYSQL_ROOT_PASSWORD` in `.env` does not rotate the password of an already-initialized database. Do not remove the data volume unless its contents may be discarded.
+
 ## Testing
 
-Run the automated acceptance tests using:
+Run the automated acceptance tests from `code/`:
 
 ```bash
 docker compose exec php php ../tests/acceptance.php
 ```
 
-The Stage 1 acceptance test results reported:
-
-- **35 checks passed**
-- **0 checks failed**
-
-Tests covered successful API requests, missing tokens, invalid tokens, expired tokens, and nonexistent resources.
+The latest recorded run passed **68 checks with 0 failures**. The suite covers authentication, logout and token revocation, CRUD operations, validation failures, token errors, and ownership checks. See [stage1-test-results.md](./tests/stage1-test-results.md) for the run details.
 
 The browser-based test page can also be used to test API functionality.
 
@@ -212,6 +241,7 @@ See the `presentation/`, `plan/`, and `tests/` folders.
 
 - Set up PHP, MySQL, NGINX, and Docker Compose.
 - Implemented student registration and login.
+- Implemented logout and bearer-token revocation.
 - Implemented bearer-token authentication.
 - Implemented course management.
 - Implemented assignment management.

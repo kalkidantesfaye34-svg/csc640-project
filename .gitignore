@@ -1,6 +1,7 @@
 # Environment files and secrets
 .env
 .env.*
+!code/.env.example
 
 # macOS files
 .DS_Store

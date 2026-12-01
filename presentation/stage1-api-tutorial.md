@@ -24,13 +24,15 @@ The Student Course Management API is a REST API that allows students to:
 - Record and update assignment grades.
 - Track assignment descriptions and due dates.
 
+---
+
 The project uses:
 
 - **PHP** to process API requests.
 - **NGINX** to receive HTTP requests and forward PHP requests.
 - **MySQL** to store application data.
----
 - **Docker Compose** to run the application services.
+
 **Stage 1 scope:** Student authentication, course management, assignment management, database integration, and API testing.
 
 ---
@@ -43,6 +45,8 @@ Open a terminal in the project root and run:
 
 ```bash
 cd code
+cp .env.example .env
+# Edit .env and replace both sample passwords with unique values.
 docker compose up -d --build
 ```
 
@@ -98,7 +102,8 @@ Authorization: Bearer YOUR_TOKEN
 - `200 OK` — Login successful.
 - `201 Created` — Registration successful.
 - `400 Bad Request` — Required information is missing or invalid.
-- `401 Unauthorized` — Missing, invalid, or expired token.
+- `401 Unauthorized` — Bearer token is missing.
+- `403 Forbidden` — Bearer token is malformed, invalid, expired, or revoked.
 - `409 Conflict` — Email address already registered.
 
 Tokens expire after 24 hours.
@@ -133,7 +138,7 @@ Creates a new student account.
 
 ```json
 {
-  "message": "User registered successfully",
+  "message": "Student registered successfully",
   "user_id": 1
 }
 ```
@@ -214,9 +219,9 @@ Authorization: Bearer YOUR_TOKEN
   "courses": [
     {
       "id": 1,
-      "user_id": 1,
       "course_name": "CSC 640",
-      "course_code": "CSC640"
+      "course_code": "CSC640",
+      "created_at": "2026-11-30 12:00:00"
     }
   ]
 }
@@ -232,7 +237,8 @@ If the student has no courses, the response contains an empty array:
 
 ### Possible errors
 
-- `401 Unauthorized` — Missing, invalid, or expired token.
+- `401 Unauthorized` — Bearer token is missing.
+- `403 Forbidden` — Bearer token is malformed, invalid, expired, or revoked.
 
 ---
 
@@ -261,18 +267,21 @@ Authorization: Bearer YOUR_TOKEN
 {
   "course": {
     "id": 1,
-    "user_id": 1,
     "course_name": "CSC 640",
-    "course_code": "CSC640"
+    "course_code": "CSC640",
+    "created_at": "2026-11-30 12:00:00"
   }
 }
 ```
 
 The API verifies that the course belongs to the authenticated student.
 
+---
+
 ### Possible errors
 
-- `401 Unauthorized` — Missing, invalid, or expired token.
+- `401 Unauthorized` — Bearer token is missing.
+- `403 Forbidden` — Bearer token is malformed, invalid, expired, or revoked.
 - `404 Not Found` — Course does not exist or does not belong to the student.
 
 ---
@@ -318,7 +327,8 @@ The course is associated with the authenticated student's account.
 ### Possible errors
 
 - `400 Bad Request` — Missing or invalid course information.
-- `401 Unauthorized` — Missing, invalid, or expired token.
+- `401 Unauthorized` — Bearer token is missing.
+- `403 Forbidden` — Bearer token is malformed, invalid, expired, or revoked.
 
 ---
 
@@ -361,7 +371,8 @@ Authorization: Bearer YOUR_TOKEN
 ### Possible errors
 
 - `400 Bad Request` — Missing or invalid information.
-- `401 Unauthorized` — Missing, invalid, or expired token.
+- `401 Unauthorized` — Bearer token is missing.
+- `403 Forbidden` — Bearer token is malformed, invalid, expired, or revoked.
 - `404 Not Found` — Course does not exist or does not belong to the student.
 
 ---
@@ -385,19 +396,14 @@ Authorization: Bearer YOUR_TOKEN
 ---
 ### Successful response
 
-**Status:** `200 OK`
+**Status:** `204 No Content` (empty response body)
 
-```json
-{
-  "message": "Course deleted successfully"
-}
-```
-
-Associated assignments are also deleted when the database foreign-key relationship is configured with cascading deletion.
+Associated assignments are also deleted through the database foreign-key cascade.
 
 ### Possible errors
 
-- `401 Unauthorized` — Missing, invalid, or expired token.
+- `401 Unauthorized` — Bearer token is missing.
+- `403 Forbidden` — Bearer token is malformed, invalid, expired, or revoked.
 - `404 Not Found` — Course does not exist or does not belong to the student.
 
 ---
@@ -443,7 +449,8 @@ If there are no assignments, the response contains an empty assignments array.
 ---
 ### Possible errors
 
-- `401 Unauthorized` — Missing, invalid, or expired token.
+- `401 Unauthorized` — Bearer token is missing.
+- `403 Forbidden` — Bearer token is malformed, invalid, expired, or revoked.
 
 ---
 
@@ -481,9 +488,12 @@ Authorization: Bearer YOUR_TOKEN
 }
 ```
 
+---
+
 ### Possible errors
 
-- `401 Unauthorized` — Missing, invalid, or expired token.
+- `401 Unauthorized` — Bearer token is missing.
+- `403 Forbidden` — Bearer token is malformed, invalid, expired, or revoked.
 - `404 Not Found` — Assignment does not exist or is not accessible to the student.
 
 ---
@@ -510,7 +520,7 @@ Creates an assignment associated with one of the authenticated student's courses
 }
 ```
 ---
-The grade can be recorded when the assignment is created if supported by the endpoint's validation rules.
+The grade is optional and, when provided, must be a number from 0 to 100 or `null`.
 
 ### Successful response
 
@@ -526,8 +536,9 @@ The grade can be recorded when the assignment is created if supported by the end
 ### Possible errors
 
 - `400 Bad Request` — Missing or invalid assignment information.
-- `401 Unauthorized` — Missing, invalid, or expired token.
-- `404 Not Found` — The specified course does not exist or does not belong to the student.
+- `400 Bad Request` — The specified course does not exist or is not owned by the student.
+- `401 Unauthorized` — Bearer token is missing.
+- `403 Forbidden` — Bearer token is malformed, invalid, expired, or revoked.
 
 ---
 
@@ -574,7 +585,8 @@ This endpoint allows students to update assignment information and record or cha
 ### Possible errors
 
 - `400 Bad Request` — Missing or invalid assignment information.
-- `401 Unauthorized` — Missing, invalid, or expired token.
+- `401 Unauthorized` — Bearer token is missing.
+- `403 Forbidden` — Bearer token is malformed, invalid, expired, or revoked.
 - `404 Not Found` — Assignment does not exist or is not accessible to the student.
 
 ---
@@ -598,23 +610,47 @@ Authorization: Bearer YOUR_TOKEN
 ---
 ### Successful response
 
-**Status:** `200 OK`
-
-```json
-{
-  "message": "Assignment deleted successfully"
-}
-```
----
+**Status:** `204 No Content` (empty response body)
 
 ### Possible errors
 
-- `401 Unauthorized` — Missing, invalid, or expired token.
+- `401 Unauthorized` — Bearer token is missing.
+- `403 Forbidden` — Bearer token is malformed, invalid, expired, or revoked.
 - `404 Not Found` — Assignment does not exist or is not accessible to the student.
 
 ---
 
-# 16. HTTP Status Codes
+# 16. Log Out
+
+**Method:** `POST`
+
+**Path:** `/api/logout`
+
+**Authentication:** Required
+
+Revokes the bearer token used for this request. A revoked token cannot be used again.
+
+### Example request
+
+```http
+POST /api/logout
+Authorization: Bearer YOUR_TOKEN
+```
+
+### Successful response
+
+**Status:** `204 No Content` (empty response body)
+
+---
+
+### Possible errors
+
+- `401 Unauthorized` — Bearer token is missing.
+- `403 Forbidden` — Bearer token is malformed, invalid, expired, or already revoked.
+
+---
+
+# 17. HTTP Status Codes
 
 The API uses standard HTTP status codes to communicate the result of a request.
 
@@ -622,18 +658,26 @@ The API uses standard HTTP status codes to communicate the result of a request.
 |---|---|
 | `200 OK` | Request completed successfully |
 | `201 Created` | New resource created successfully |
+| `204 No Content` | Request completed successfully with an empty response body |
 | `400 Bad Request` | Invalid or missing request information |
-| `401 Unauthorized` | Authentication required or failed |
+| `401 Unauthorized` | Bearer token is missing, or login credentials are incorrect |
+| `403 Forbidden` | Bearer token is malformed, invalid, expired, or revoked |
+
+---
+| Status | Meaning |
+|---|---|
 | `404 Not Found` | Requested resource not found or not accessible |
 | `409 Conflict` | Resource conflicts with existing data |
 | `500 Internal Server Error` | Unexpected server-side failure |
 
 ---
 
-# 17. Successful and Failed API Examples
+# 18. Successful and Failed API Examples
 
 This section demonstrates successful and unsuccessful API requests and their HTTP responses.
+
 ---
+
 ### Example 1: Successful Login
 
 **Request:**
@@ -701,7 +745,7 @@ GET /api/courses
 
 ```json
 {
-  "error": "Missing or invalid bearer token"
+  "error": "Missing bearer token"
 }
 ```
 
@@ -716,6 +760,7 @@ GET /api/courses/99999
 Authorization: Bearer YOUR_TOKEN
 ```
 ---
+
 **Response: `404 Not Found`**
 
 ```json
@@ -728,18 +773,19 @@ These are documented example responses. Actual responses should be verified agai
 
 ---
 
-# 18. Browser-Based API Testing
+# 19. Browser-Based API Testing
 
 The project includes an HTML and JavaScript testing page:
 
 `http://localhost:8080/test.html`
 
-The test page provides controls for the 12 API operations.
+The test page provides controls for registration, login, logout, and the course and assignment endpoints.
 
 Users can:
 
 - Register a student.
 - Log in and obtain a bearer token.
+- Log out and revoke the current token.
 - Create, retrieve, update, and delete courses.
 - Create, retrieve, update, and delete assignments.
 ---
@@ -749,7 +795,7 @@ The testing page sends requests to the API through NGINX.
 
 ---
 
-# 19. Automated Acceptance Tests
+# 20. Automated Acceptance Tests
 
 The automated acceptance test file is:
 
@@ -757,16 +803,15 @@ The automated acceptance test file is:
 
 The test suite checks API functionality and authentication behavior.
 
-**Recorded Stage 1 result:**
-
-**35 passed, 0 failed.**
----
-The recorded results are documented in:
+The latest recorded test results are documented in:
 
 `tests/stage1-test-results.md`
 
-### Acceptance test coverage
+The expanded suite was last run on November 30, 2026: **68 passed, 0 failed**.
+
 ---
+
+### Acceptance test coverage
 The suite includes checks for:
 
 1. Student registration.
@@ -774,33 +819,29 @@ The suite includes checks for:
 3. Course creation and retrieval.
 4. Course updating.
 5. Course deletion.
----
 6. Assignment creation and retrieval.
 7. Assignment updating.
 8. Assignment deletion.
-9. Missing bearer-token rejection.
-10. Invalid bearer-token rejection.
-11. Expired bearer-token rejection.
-12. Nonexistent course and assignment responses.
+9. Missing, invalid, and expired bearer-token rejection.
+10. Logout and revoked-token rejection.
+
 ---
-The recorded 35 checks include positive functionality tests and authentication and error-handling tests.
+
+11. Validation errors and nonexistent resources.
+12. Cross-student resource ownership checks.
 
 ### Running the tests
 
-The test command depends on the Docker volume mapping and where the `tests/` directory is mounted inside the PHP container.
----
-From the project root, the following command can be used if the test directory is mounted at `/var/www/html/tests`:
+From the project root:
+
 ```bash
+cd code
 docker compose exec php php ../tests/acceptance.php
 ```
----
-If the container uses a different mount path, adjust the test path to match the actual container directory.
-
-Run the suite against the application served through NGINX and retain the resulting pass/fail output.
 
 ---
 
-# 20. Database Structure
+# 21. Database Structure
 
 The project uses MySQL with four database tables.
 
@@ -819,11 +860,13 @@ The PHP database connection is configured in:
 
 `code/config/database.php`
 
+Create `code/.env` from `code/.env.example` to configure the database name, application user, and passwords. The real `.env` file is ignored by Git and should not be committed.
+
 The database uses foreign keys to maintain relationships between students, courses, and assignments.
 
 ---
 
-# 21. Security Features
+# 22. Security Features
 
 The API includes several security measures:
 
@@ -832,33 +875,34 @@ The API includes several security measures:
 - Login generates a secure random bearer token.
 - Only a hash of the token is stored in the database.
 - Tokens expire after 24 hours.
-- Protected endpoints reject missing, invalid, or expired tokens.
+- Logging out revokes the active token.
+- Protected endpoints reject missing, invalid, expired, or revoked tokens.
 - Students can only access their own courses and associated assignments.
 - Unauthorized access to another student's resources returns `404 Not Found`.
 
 ---
 
-# 22. Completed Stage 1 Project Summary
+# 23. Completed Stage 1 Project Summary
 
 The Stage 1 implementation supports:
 
 - Student registration and login.
+- Student logout and token revocation.
 - Bearer-token authentication.
 - Full course CRUD operations.
 - Full assignment CRUD operations.
 - Assignment grade recording and updating.
 - MySQL database integration.
+---
 - NGINX and PHP deployment through Docker.
 - Browser-based testing.
 - Automated acceptance testing.
----
-**All 12 approved API operations have been implemented.**
 
-The recorded acceptance test result is 35 passed and 0 failed.
+All documented authentication, course, and assignment endpoints are implemented.
 
 ---
 
-# 23. Conclusion
+# 24. Conclusion
 
 The Student Course Management API provides a REST API that allows students to manage their courses, assignments, deadlines, and personal grades.
 

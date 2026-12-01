@@ -13,7 +13,7 @@ $failed = 0;
 /**
  * Send an HTTP request to the API and return its status and decoded JSON.
  */
-function sendRequest($path, $method = 'GET', $data = null, $token = null)
+function sendRequest($path, $method = 'GET', $data = null, $token = null, $rawJson = null)
 {
     global $apiUrl;
 
@@ -32,7 +32,9 @@ function sendRequest($path, $method = 'GET', $data = null, $token = null)
         ]
     ];
 
-    if ($data !== null) {
+    if ($rawJson !== null) {
+        $options['http']['content'] = $rawJson;
+    } elseif ($data !== null) {
         $json = json_encode($data);
 
         if ($json === false) {
@@ -56,9 +58,13 @@ function sendRequest($path, $method = 'GET', $data = null, $token = null)
 
     $statusCode = 0;
 
+    $responseHeaders = function_exists('http_get_last_response_headers')
+        ? http_get_last_response_headers()
+        : ($http_response_header ?? []);
+
     if (
-        isset($http_response_header[0]) &&
-        preg_match('/\s(\d{3})\s/', $http_response_header[0], $matches)
+        isset($responseHeaders[0]) &&
+        preg_match('/\s(\d{3})\s/', $responseHeaders[0], $matches)
     ) {
         $statusCode = (int) $matches[1];
     }
@@ -143,7 +149,9 @@ $registration = sendRequest(
 checkTest(
     'POST /api/register - Register a student successfully',
     $registration['status'] === 201 &&
-    is_array($registration['data'])
+    is_array($registration['data']) &&
+    !isset($registration['data']['password']) &&
+    !isset($registration['data']['password_hash'])
 );
 
 if ($registration['status'] !== 201) {
@@ -151,6 +159,61 @@ if ($registration['status'] !== 201) {
     echo "HTTP Status: " . $registration['status'] . "\n";
     echo "Response: " . $registration['raw'] . "\n";
 }
+
+// Registration validation and duplicate-email failures.
+$missingRegistrationFields = sendRequest(
+    '/register',
+    'POST',
+    ['name' => 'Missing Fields Student']
+);
+
+checkTest(
+    'POST /api/register - Missing required fields return 400',
+    $missingRegistrationFields['status'] === 400
+);
+
+$invalidRegistrationEmail = sendRequest(
+    '/register',
+    'POST',
+    [
+        'name' => 'Invalid Email Student',
+        'email' => 'not-an-email',
+        'password' => $password
+    ]
+);
+
+checkTest(
+    'POST /api/register - Invalid email format returns 400',
+    $invalidRegistrationEmail['status'] === 400
+);
+
+$duplicateRegistration = sendRequest(
+    '/register',
+    'POST',
+    [
+        'name' => 'Duplicate Student',
+        'email' => $email,
+        'password' => $password
+    ]
+);
+
+checkTest(
+    'POST /api/register - Duplicate email returns 409',
+    $duplicateRegistration['status'] === 409
+);
+
+$malformedRegistration = sendRequest(
+    '/register',
+    'POST',
+    null,
+    null,
+    '{invalid-json'
+);
+
+checkTest(
+    'POST /api/register - Malformed JSON returns 400',
+    $malformedRegistration['status'] === 400
+);
 
 
 // --------------------------------------------------
@@ -171,6 +234,7 @@ checkTest(
     $login['status'] === 200 &&
     is_array($login['data']) &&
     !empty($login['data']['token']) &&
+    !empty($login['data']['expires_at']) &&
     (
         !isset($login['data']['token_type']) ||
         strtolower($login['data']['token_type']) === 'bearer'
@@ -187,6 +251,92 @@ $token = $login['data']['token'] ?? '';
 
 if ($token === '') {
     echo PHP_EOL . "Login failed; protected endpoint tests cannot continue." . PHP_EOL;
+    exit(1);
+}
+
+$missingLoginFields = sendRequest(
+    '/login',
+    'POST',
+    ['email' => $email]
+);
+
+checkTest(
+    'POST /api/login - Missing password returns 400',
+    $missingLoginFields['status'] === 400
+);
+
+$wrongPassword = sendRequest(
+    '/login',
+    'POST',
+    [
+        'email' => $email,
+        'password' => 'IncorrectPassword123!'
+    ]
+);
+
+checkTest(
+    'POST /api/login - Incorrect password returns 401',
+    $wrongPassword['status'] === 401
+);
+
+$unknownEmail = sendRequest(
+    '/login',
+    'POST',
+    [
+        'email' => 'unknown-' . $randomNumber . '@example.com',
+        'password' => $password
+    ]
+);
+
+checkTest(
+    'POST /api/login - Unknown email returns 401',
+    $unknownEmail['status'] === 401
+);
+
+$malformedLogin = sendRequest(
+    '/login',
+    'POST',
+    null,
+    null,
+    '{invalid-json'
+);
+
+checkTest(
+    'POST /api/login - Malformed JSON returns 400',
+    $malformedLogin['status'] === 400
+);
+
+$otherEmail = 'acceptance-other-' . $randomNumber . '@example.com';
+$otherRegistration = sendRequest(
+    '/register',
+    'POST',
+    [
+        'name' => 'Other Acceptance Student',
+        'email' => $otherEmail,
+        'password' => $password
+    ]
+);
+
+$otherLogin = sendRequest(
+    '/login',
+    'POST',
+    [
+        'email' => $otherEmail,
+        'password' => $password
+    ]
+);
+
+$otherToken = $otherLogin['data']['token'] ?? '';
+
+checkTest(
+    'Cross-user setup - Register and log in a second student',
+    $otherRegistration['status'] === 201 &&
+    $otherLogin['status'] === 200 &&
+    $otherToken !== ''
+);
+
+if ($otherToken === '') {
+    echo PHP_EOL . "Second-user login failed; ownership tests cannot continue." . PHP_EOL;
     exit(1);
 }
 
@@ -218,6 +368,46 @@ if (!$courseId) {
     exit(1);
 }
 
+$missingCourseName = sendRequest(
+    '/courses',
+    'POST',
+    ['course_code' => 'MISSING'],
+    $token
+);
+
+checkTest(
+    'POST /api/courses - Missing course name returns 400',
+    $missingCourseName['status'] === 400
+);
+
+$invalidCourseCode = sendRequest(
+    '/courses',
+    'POST',
+    [
+        'course_name' => 'Invalid Course',
+        'course_code' => 12345
+    ],
+    $token
+);
+
+checkTest(
+    'POST /api/courses - Invalid course code type returns 400',
+    $invalidCourseCode['status'] === 400
+);
+
+$malformedCourse = sendRequest(
+    '/courses',
+    'POST',
+    null,
+    $token,
+    '{invalid-json'
+);
+
+checkTest(
+    'POST /api/courses - Malformed JSON returns 400',
+    $malformedCourse['status'] === 400
+);
+
 
 // --------------------------------------------------
 // TEST 4: ASSIGNMENT CREATION
@@ -248,6 +438,78 @@ if (!$assignmentId) {
     echo PHP_EOL . "Assignment creation failed; remaining resource tests cannot continue." . PHP_EOL;
     exit(1);
 }
+
+$missingAssignmentFields = sendRequest(
+    '/assignments',
+    'POST',
+    ['course_id' => (int) $courseId],
+    $token
+);
+
+checkTest(
+    'POST /api/assignments - Missing title returns 400',
+    $missingAssignmentFields['status'] === 400
+);
+
+$invalidAssignmentCourse = sendRequest(
+    '/assignments',
+    'POST',
+    [
+        'course_id' => 99999999,
+        'title' => 'Invalid Course Assignment'
+    ],
+    $token
+);
+
+checkTest(
+    'POST /api/assignments - Nonexistent course returns 400',
+    $invalidAssignmentCourse['status'] === 400
+);
+
+$invalidDueDate = sendRequest(
+    '/assignments',
+    'POST',
+    [
+        'course_id' => (int) $courseId,
+        'title' => 'Invalid Due Date Assignment',
+        'due_date' => '12/15/2026'
+    ],
+    $token
+);
+
+checkTest(
+    'POST /api/assignments - Invalid due date returns 400',
+    $invalidDueDate['status'] === 400
+);
+
+$invalidGrade = sendRequest(
+    '/assignments',
+    'POST',
+    [
+        'course_id' => (int) $courseId,
+        'title' => 'Invalid Grade Assignment',
+        'grade' => 101
+    ],
+    $token
+);
+
+checkTest(
+    'POST /api/assignments - Grade outside 0-100 returns 400',
+    $invalidGrade['status'] === 400
+);
+
+$malformedAssignment = sendRequest(
+    '/assignments',
+    'POST',
+    null,
+    $token,
+    '{invalid-json'
+);
+
+checkTest(
+    'POST /api/assignments - Malformed JSON returns 400',
+    $malformedAssignment['status'] === 400
+);
 
 
 // --------------------------------------------------
@@ -324,6 +586,70 @@ checkTest(
     $updatedCourseRead['status'] === 200 &&
     ($updatedCourse['course_name'] ?? null) === 'Updated Acceptance Test Course' &&
     ($updatedCourse['course_code'] ?? null) === 'TEST200'
+);
+
+$courseEmptyUpdate = sendRequest(
+    '/courses/' . $courseId,
+    'PUT',
+    ['course_name' => ''],
+    $token
+);
+
+checkTest(
+    'PUT /api/courses/{id} - Empty course name returns 400',
+    $courseEmptyUpdate['status'] === 400
+);
+
+$courseNoFieldsUpdate = sendRequest(
+    '/courses/' . $courseId,
+    'PUT',
+    ['unrecognized_field' => 'value'],
+    $token
+);
+
+checkTest(
+    'PUT /api/courses/{id} - No valid update fields returns 400',
+    $courseNoFieldsUpdate['status'] === 400
+);
+
+$missingCourseUpdate = sendRequest(
+    '/courses/99999999',
+    'PUT',
+    ['course_name' => 'Missing Course'],
+    $token
+);
+
+checkTest(
+    'PUT /api/courses/{id} - Nonexistent course returns 404',
+    $missingCourseUpdate['status'] === 404
+);
+
+$crossUserCourseRead = sendRequest(
+    '/courses/' . $courseId,
+    'GET',
+    null,
+    $otherToken
+);
+
+$crossUserCourseUpdate = sendRequest(
+    '/courses/' . $courseId,
+    'PUT',
+    ['course_name' => 'Cross-user overwrite'],
+    $otherToken
+);
+
+$crossUserCourseDelete = sendRequest(
+    '/courses/' . $courseId,
+    'DELETE',
+    null,
+    $otherToken
+);
+
+checkTest(
+    'Course ownership - Another student cannot read, update, or delete the course',
+    $crossUserCourseRead['status'] === 404 &&
+    $crossUserCourseUpdate['status'] === 404 &&
+    $crossUserCourseDelete['status'] === 404
 );
 
 
@@ -403,6 +729,85 @@ checkTest(
     gradeEquals($updatedAssignment['grade'] ?? null, 92)
 );
 
+$assignmentEmptyUpdate = sendRequest(
+    '/assignments/' . $assignmentId,
+    'PUT',
+    ['title' => ''],
+    $token
+);
+
+checkTest(
+    'PUT /api/assignments/{id} - Empty title returns 400',
+    $assignmentEmptyUpdate['status'] === 400
+);
+
+$assignmentInvalidUpdate = sendRequest(
+    '/assignments/' . $assignmentId,
+    'PUT',
+    [
+        'due_date' => 'tomorrow',
+        'grade' => 150
+    ],
+    $token
+);
+
+checkTest(
+    'PUT /api/assignments/{id} - Invalid date and grade return 400',
+    $assignmentInvalidUpdate['status'] === 400
+);
+
+$assignmentNoFieldsUpdate = sendRequest(
+    '/assignments/' . $assignmentId,
+    'PUT',
+    ['unrecognized_field' => 'value'],
+    $token
+);
+
+checkTest(
+    'PUT /api/assignments/{id} - No valid update fields returns 400',
+    $assignmentNoFieldsUpdate['status'] === 400
+);
+
+$missingAssignmentUpdate = sendRequest(
+    '/assignments/99999999',
+    'PUT',
+    ['title' => 'Missing Assignment'],
+    $token
+);
+
+checkTest(
+    'PUT /api/assignments/{id} - Nonexistent assignment returns 404',
+    $missingAssignmentUpdate['status'] === 404
+);
+
+$crossUserAssignmentRead = sendRequest(
+    '/assignments/' . $assignmentId,
+    'GET',
+    null,
+    $otherToken
+);
+
+$crossUserAssignmentUpdate = sendRequest(
+    '/assignments/' . $assignmentId,
+    'PUT',
+    ['title' => 'Cross-user overwrite'],
+    $otherToken
+);
+
+$crossUserAssignmentDelete = sendRequest(
+    '/assignments/' . $assignmentId,
+    'DELETE',
+    null,
+    $otherToken
+);
+
+checkTest(
+    'Assignment ownership - Another student cannot read, update, or delete the assignment',
+    $crossUserAssignmentRead['status'] === 404 &&
+    $crossUserAssignmentUpdate['status'] === 404 &&
+    $crossUserAssignmentDelete['status'] === 404
+);
+
 
 // --------------------------------------------------
 // TEST 11: DELETE AN ASSIGNMENT
@@ -423,8 +828,9 @@ $deletedAssignmentRead = sendRequest(
 );
 
 checkTest(
-    'DELETE /api/assignments/{id} - Delete succeeds and later GET returns 404',
-    $assignmentDelete['status'] === 200 &&
+    'DELETE /api/assignments/{id} - Delete succeeds with 204 and later GET returns 404',
+    $assignmentDelete['status'] === 204 &&
+    trim($assignmentDelete['raw']) === '' &&
     $deletedAssignmentRead['status'] === 404
 );
 
@@ -448,8 +854,9 @@ $deletedCourseRead = sendRequest(
 );
 
 checkTest(
-    'DELETE /api/courses/{id} - Delete succeeds and later GET returns 404',
-    $courseDelete['status'] === 200 &&
+    'DELETE /api/courses/{id} - Delete succeeds with 204 and later GET returns 404',
+    $courseDelete['status'] === 204 &&
+    trim($courseDelete['raw']) === '' &&
     $deletedCourseRead['status'] === 404
 );
 
@@ -468,7 +875,8 @@ $protectedRoutes = [
     ['GET', '/assignments/99999999'],
     ['POST', '/assignments'],
     ['PUT', '/assignments/99999999'],
-    ['DELETE', '/assignments/99999999']
+    ['DELETE', '/assignments/99999999'],
+    ['POST', '/logout']
 ];
 
 foreach ($protectedRoutes as $route) {
@@ -496,8 +904,8 @@ foreach ($protectedRoutes as $route) {
     );
 
     checkTest(
-        $method . ' ' . $path . ' - Reject invalid bearer token with 401',
-        $invalidToken['status'] === 401
+        $method . ' ' . $path . ' - Reject invalid bearer token with 403',
+        $invalidToken['status'] === 403
     );
 }
 
@@ -542,8 +950,8 @@ $expiredRequest = sendRequest(
 );
 
 checkTest(
-    'Reject an expired bearer token with 401',
-    $expiredRequest['status'] === 401
+    'Reject an expired bearer token with 403',
+    $expiredRequest['status'] === 403
 );
 
 
@@ -573,6 +981,65 @@ $missingAssignment = sendRequest(
 checkTest(
     'GET /api/assignments/{id} - Return 404 for a nonexistent assignment',
     $missingAssignment['status'] === 404
+);
+
+$missingCourseDelete = sendRequest(
+    '/courses/99999999',
+    'DELETE',
+    null,
+    $token
+);
+
+checkTest(
+    'DELETE /api/courses/{id} - Return 404 for a nonexistent course',
+    $missingCourseDelete['status'] === 404
+);
+
+$missingAssignmentDelete = sendRequest(
+    '/assignments/99999999',
+    'DELETE',
+    null,
+    $token
+);
+
+checkTest(
+    'DELETE /api/assignments/{id} - Return 404 for a nonexistent assignment',
+    $missingAssignmentDelete['status'] === 404
+);
+
+$unknownEndpoint = sendRequest(
+    '/this-endpoint-does-not-exist',
+    'GET'
+);
+
+checkTest(
+    'Unknown endpoint - Return 404',
+    $unknownEndpoint['status'] === 404
+);
+
+$logout = sendRequest(
+    '/logout',
+    'POST',
+    null,
+    $token
+);
+
+checkTest(
+    'POST /api/logout - Revoke the current token with 204 and no response body',
+    $logout['status'] === 204 &&
+    trim($logout['raw']) === ''
+);
+
+$requestWithRevokedToken = sendRequest(
+    '/courses',
+    'GET',
+    null,
+    $token
+);
+
+checkTest(
+    'POST /api/logout - Revoked token can no longer access protected endpoints',
+    $requestWithRevokedToken['status'] === 403
 );
 
 
