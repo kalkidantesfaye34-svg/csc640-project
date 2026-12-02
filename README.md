@@ -122,6 +122,7 @@ csc640-project/
 │   │   └── default.conf
 │   ├── Dockerfile
 │   ├── docker-compose.yml
+│   ├── .dockerignore
 │   └── .env.example
 │
 ├── presentation/
@@ -144,7 +145,7 @@ csc640-project/
 └── .gitignore
 ```
 
-The Docker Compose file is `code/docker-compose.yml`; there is no root-level Compose file.
+The Docker Compose file is `code/docker-compose.yml`; there is no root-level Compose file. The Docker build context excludes local environment files, Composer dependencies, and Git metadata through `code/.dockerignore`.
 
 ## Installation and Setup
 

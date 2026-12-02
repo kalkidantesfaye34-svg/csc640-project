@@ -1,0 +1,5 @@
+.env
+.git
+laravel/.env
+laravel/.phpunit.result.cache
+laravel/vendor
