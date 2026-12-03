@@ -84,7 +84,7 @@ The active Laravel application uses:
 - **Laravel/PHP:** Routes requests to controllers; Eloquent models and relationships handle application data.
 - **MySQL:** Stores Laravel users, courses, assignments, and hashed bearer tokens.
 - **NGINX:** Serves Laravel's `public/` directory and forwards PHP requests to PHP-FPM.
-- **Docker Compose:** Runs Laravel's PHP-FPM service, MySQL, and NGINX.
+- **Docker Compose:** Runs Laravel's PHP-FPM service, MySQL, and NGINX. PHP waits for MySQL's health check before starting, so a fresh database has time to initialize.
 
 ### Database
 
