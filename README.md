@@ -170,10 +170,10 @@ cd csc640-project
 From the repository root, start the Laravel application and its acceptance tests:
 
 ```bash
-./code/laravel/run.sh
+./setup.sh
 ```
 
-On the first run, the script creates `code/.env` from the example and stops. Set unique database passwords in that file and run the script again. It creates the Laravel environment file if needed, runs migrations, and starts the MySQL, PHP-FPM, and NGINX services.
+On the first run, the script creates `code/.env` from the example and stops. Set unique database passwords in that file and run the script again. It creates the Laravel environment file if needed, runs migrations, starts the MySQL, PHP-FPM, and NGINX services, then runs the acceptance tests. The test checks and summary are saved to [tests/setup-results.md](./tests/setup-results.md).
 
 For a fresh setup, Compose initializes the database and application user when it creates the MySQL data volume.
 The default published ports are `8080` for the API and `3306` for MySQL. Set `APP_HTTP_PORT` or `MYSQL_PUBLISHED_PORT` in `code/.env` if those host ports are already in use.
@@ -241,10 +241,10 @@ The Laravel implementation in `code/laravel/` is the only API served by the proj
 
 Laravel authentication issues opaque 64-character Bearer tokens, stores only their SHA-256 hashes, expires them after 24 hours, and revokes them on logout.
 
-Run the Laravel application and its acceptance tests with:
+Build and start the Laravel application, then run its acceptance tests with:
 
 ```bash
-./code/laravel/run.sh
+./setup.sh
 ```
 
 The script starts MySQL, PHP-FPM, and NGINX; runs Laravel migrations; waits for Laravel to respond through NGINX; and runs the acceptance checks against Laravel. NGINX serves only Laravel. The Stage 1 PHP source remains in the repository for rubric comparison but is not exposed as an API.
