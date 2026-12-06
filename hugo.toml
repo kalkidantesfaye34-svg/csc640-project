@@ -1,0 +1,31 @@
+baseURL = "/"
+locale = "en-us"
+title = "Student Course Management API"
+
+[params]
+  description = "Tutorial and API reference for the CSC640 Student Course Management REST API"
+
+[markup]
+  [markup.highlight]
+    noClasses = false
+  [markup.tableOfContents]
+    endLevel = 3
+    startLevel = 2
+
+[menus]
+  [[menus.main]]
+    name = "Home"
+    pageRef = "/"
+    weight = 10
+  [[menus.main]]
+    name = "Tutorial"
+    pageRef = "/tutorial/"
+    weight = 20
+  [[menus.main]]
+    name = "Courses"
+    pageRef = "/tutorial/courses/"
+    weight = 30
+  [[menus.main]]
+    name = "Assignments"
+    pageRef = "/tutorial/assignments/"
+    weight = 40

@@ -17,6 +17,10 @@
 *.tmp
 *.bak
 
+# Generated Hugo output
+public/
+resources/_gen/
+
 # Dependencies, if generated
 vendor/
 node_modules/

@@ -257,6 +257,7 @@ The project documentation includes:
 
 - API tutorial in Markdown
 - API tutorial in PDF
+- Hugo documentation website source
 - Acceptance criteria
 - Automated acceptance test results
 - Master project plan
@@ -264,6 +265,20 @@ The project documentation includes:
 - Stage 2 development plan
 
 See the `presentation/`, `plan/`, and `tests/` folders.
+
+### Build the Hugo documentation
+
+Hugo is available in the project root:
+
+```bash
+hugo
+```
+
+The generated site is written to `public/`. To preview the site locally:
+
+```bash
+hugo server
+```
 
 ## Project Milestones
 
