@@ -142,6 +142,7 @@ csc640-project/
 ├── .dockerignore
 ├── acceptance.md
 ├── README.md
+├── comparison.md
 └── .gitignore
 ```
 
@@ -260,11 +261,12 @@ The project documentation includes:
 - Hugo documentation website source
 - Acceptance criteria
 - Automated acceptance test results
+- Stage 1 and Stage 2 comparison
 - Master project plan
 - Stage 1 evaluation
 - Stage 2 development plan
 
-See the `presentation/`, `plan/`, and `tests/` folders.
+See [comparison.md](./comparison.md) and the `presentation/`, `plan/`, and `tests/` folders.
 
 ### Build the Hugo documentation
 
