@@ -284,7 +284,7 @@ hugo server
 
 ### Publish the Hugo documentation
 
-GitHub Actions builds and deploys the site to GitHub Pages on pushes to `main` and `Stage2-milestone2`. The workflow can also be started manually from the Actions tab. The published site is at [https://kalkidantesfaye34-svg.github.io/csc640-project/](https://kalkidantesfaye34-svg.github.io/csc640-project/). See the [Build and deploy Hugo site workflow](https://github.com/kalkidantesfaye34-svg/csc640-project/actions/workflows/hugo-pages.yml) for its run history.
+GitHub Actions builds the site on pushes to `main` and `Stage2-milestone2`, and deploys it to GitHub Pages from `main`. The workflow can also be started manually from the Actions tab; deployment is limited by the repository's `github-pages` environment branch policy. The published site is at [https://kalkidantesfaye34-svg.github.io/csc640-project/](https://kalkidantesfaye34-svg.github.io/csc640-project/). See the [Build and deploy Hugo site workflow](https://github.com/kalkidantesfaye34-svg/csc640-project/actions/workflows/hugo-pages.yml) for its run history.
 
 ## Project Milestones
 
