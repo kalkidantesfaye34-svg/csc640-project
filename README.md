@@ -101,3 +101,13 @@ This stops and removes the containers but preserves the MySQL data volume. Do no
 ## Additional project documents
 
 Planning documents are in [`plan/`](./plan/). The API tutorial is available in Markdown and PDF in [`presentation/`](./presentation/).
+
+## Preview the documentation locally
+
+From the repository root, start Hugo's development server:
+
+```bash
+hugo server
+```
+
+No separate `hugo` build is needed; the server builds and serves the site directly from its source files. Open [http://localhost:1313](http://localhost:1313) in your browser. Stop the server with `Ctrl+C`.
