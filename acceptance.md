@@ -153,4 +153,4 @@ Assignments are accessible only through courses owned by the authenticated stude
 
 ## Actual Test Results
 
-The latest run of `tests/acceptance.php` passed **68 checks with 0 failures** on November 30, 2026. The test results are recorded in `tests/stage1-test-results.md`.
+The latest run of `tests/acceptance.php` against the active API passed **68 checks with 0 failures**. The run summary is recorded in [`tests/setup-results.md`](./tests/setup-results.md).

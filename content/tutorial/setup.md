@@ -1,35 +1,32 @@
 +++
 title = "Setup and Startup"
-description = "Start the API with Docker Compose"
+description = "Start the Laravel API with Docker Compose"
 weight = 10
 +++
 
-The Docker Compose configuration is in `code/`.
+From the repository root, run the setup script:
 
 ```bash
-cd code
-cp .env.example .env
-# Replace both sample passwords in .env with unique values.
-docker compose up -d --build
+./setup.sh
 ```
 
-The API is available at `http://localhost:8080/api`.
+On its first run, the script creates `code/.env` from the example and exits. Replace the sample `DB_PASSWORD` and `MYSQL_ROOT_PASSWORD` values with unique passwords, then run `./setup.sh` again. The script starts MySQL, PHP-FPM, and NGINX, applies Laravel migrations, and runs the API acceptance tests.
 
-The browser-based testing page is available at `http://localhost:8080/test.html`.
+The API is available at `http://localhost:8080`; API endpoints use the `/api` prefix. The unauthenticated health check is `http://localhost:8080/up`.
 
 ## Useful commands
 
-```bash
-docker compose ps
-docker compose logs php
-docker compose logs nginx
-docker compose logs mysql
-```
-
-Stop the application with:
+Run these from the repository root:
 
 ```bash
-docker compose down
+docker compose --env-file code/.env -f code/docker-compose.yml ps
+docker compose --env-file code/.env -f code/docker-compose.yml logs php
+docker compose --env-file code/.env -f code/docker-compose.yml logs nginx
+docker compose --env-file code/.env -f code/docker-compose.yml logs mysql
 ```
 
-Do not use `docker compose down -v` unless you intentionally want to remove the database volume and all stored data.
+Stop the application while preserving the database volume:
+
+```bash
+docker compose --env-file code/.env -f code/docker-compose.yml down
+```

@@ -1,6 +1,6 @@
 +++
 title = "Testing and Security"
-description = "Status codes, acceptance tests, browser testing, database structure, and security controls"
+description = "Acceptance tests, database structure, and API security controls"
 weight = 50
 +++
 
@@ -75,26 +75,15 @@ A request for a course that does not exist or does not belong to the student ret
 }
 ```
 
-## Browser-based testing
-
-The HTML and JavaScript testing page is available at:
-
-```text
-http://localhost:8080/test.html
-```
-
-It sends requests for registration, login, logout, courses, and assignments and displays HTTP status codes and JSON responses.
-
 ## Automated acceptance tests
 
-The test suite is at `tests/acceptance.php`. Run it against the active Docker environment:
+The test suite is at `tests/acceptance.php`. After starting the application, run it from the repository root:
 
 ```bash
-cd code
-docker compose exec php php ../tests/acceptance.php
+docker compose --env-file code/.env -f code/docker-compose.yml exec -T php php ../tests/acceptance.php
 ```
 
-The suite checks authentication, course and assignment CRUD operations, validation, missing and invalid tokens, logout and revoked tokens, and cross-student ownership.
+The suite checks authentication, course and assignment CRUD operations, validation, missing and invalid tokens, logout and revoked tokens, and cross-student ownership. The latest run summary is saved in `tests/setup-results.md`.
 
 ## Database structure
 
@@ -105,17 +94,16 @@ The suite checks authentication, course and assignment CRUD operations, validati
 | `assignments` | Assignments and grades |
 | `api_tokens` | Hashed bearer tokens and expiration dates |
 
-The schema is in `code/database/schema.sql`. The PHP database connection is configured in `code/config/database.php`.
+Laravel migrations in `code/laravel/database/migrations/` define the active schema.
 
-Create `code/.env` from `code/.env.example` to configure the database name, application user, and passwords. Do not commit the real `.env` file.
+The database connection is configured in the ignored `code/.env` file. The setup script creates it from `code/.env.example` on first run. Do not commit real credentials.
 
 ## Security features
 
-- Passwords use PHP password hashing.
-- Database queries use prepared statements.
-- Login generates a secure random bearer token.
+- Passwords are hashed before storage.
+- Login issues an opaque bearer token.
 - Only the SHA-256 hash of a token is stored.
 - Tokens expire after 24 hours.
 - Logout revokes the active token.
 - Missing, invalid, expired, and revoked tokens are rejected.
-- Students can access only their own courses and assignments.
+- Students can access only their own courses and the assignments belonging to those courses.
