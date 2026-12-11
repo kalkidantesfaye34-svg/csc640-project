@@ -24,5 +24,6 @@ resources/_gen/
 # Dependencies, if generated
 vendor/
 node_modules/
+/frontend/dist/
 
 .hugo_build.lock
