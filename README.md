@@ -1,16 +1,16 @@
 # Student Course Management API
 
-A Laravel REST API for student registration, authentication, and managing courses and assignments. The application uses MySQL and runs with Docker Compose.
+A React app and Laravel REST API for student registration and managing courses, assignments, and grades. The application uses MySQL and runs with Docker Compose.
 
 ## Requirements
 
-### To run the API
+### To run the app and API
 
 - Docker Desktop, or Docker Engine with the Compose plugin
 - Git
 - Bash
 
-The application stack runs in Docker and includes PHP 8.3-FPM, Laravel 12, Composer 2, MySQL 8.0, and NGINX. You do not need to install PHP, Composer, MySQL, or NGINX on the host.
+Docker builds the React app and serves it through NGINX alongside the Laravel 12 API, powered by PHP 8.3-FPM and MySQL 8.0. The setup script uses Composer 2 in Docker. Node.js is only needed on the host for frontend development.
 
 ### To build or preview the documentation site
 
@@ -33,13 +33,31 @@ Run the setup script:
 ./setup.sh
 ```
 
-On the first run, the script creates `code/.env` from the example and exits. Edit `code/.env` and replace the sample `DB_PASSWORD` and `MYSQL_ROOT_PASSWORD` values with unique passwords. After editing the file, run [`code/laravel/run.sh`](./code/laravel/run.sh) to start the application and tests:
+On the first run, the script creates `code/.env` from the example and exits. Edit `code/.env` and replace the sample `DB_PASSWORD` and `MYSQL_ROOT_PASSWORD` values with unique passwords. If Laravel reports a database connection error, see [Troubleshooting](#troubleshooting). After editing the file, run [`code/laravel/run.sh`](./code/laravel/run.sh) to start the application and tests:
 
 ```bash
 bash code/laravel/run.sh
 ```
 
-The runner installs Composer dependencies when needed, starts MySQL, PHP-FPM, and NGINX, applies migrations, waits for the API to become healthy, runs the acceptance tests, and saves their summary to [`tests/setup-results.md`](./tests/setup-results.md). The root `./setup.sh` script invokes this same runner. Keep `code/.env` private; it is ignored by Git.
+The runner installs Composer dependencies when needed, builds the React app, starts MySQL, PHP-FPM, and NGINX, and applies migrations. It waits for the API to become healthy, runs the acceptance tests, and saves their summary to [`tests/setup-results.md`](./tests/setup-results.md). The root `./setup.sh` script invokes this same runner. Keep `code/.env` private. Git ignores it.
+
+## Open Course Planner
+
+Open [http://localhost:8080](http://localhost:8080) and create an account or sign in. Start with a course, then add assignments and enter due dates or grades as needed. If you changed `APP_HTTP_PORT`, use that port in the URL.
+
+## Develop the frontend
+
+With the Docker stack running and Node.js 24 or newer installed, run these commands from the repository root:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open [http://localhost:5173](http://localhost:5173). Vite reloads the app as you edit it and proxies `/api` to the local Docker server. If the API uses a different port, set `API_PROXY_TARGET` when you start Vite, for example `API_PROXY_TARGET=http://127.0.0.1:8081 npm run dev`.
+
+Run `npm run lint` and `npm run build` from `frontend/` to check changes. The Vite build writes static files to `frontend/dist/`. Rerun `./setup.sh` from the repository root to rebuild the app served by Docker.
 
 ## Access the API
 
@@ -101,28 +119,26 @@ This stops and removes the containers but preserves the MySQL data volume. Do no
   docker compose --env-file code/.env -f code/docker-compose.yml logs mysql
   ```
 
-### Existing MySQL volume or changed credentials
+### Create a fresh database volume
 
-MySQL applies `MYSQL_ROOT_PASSWORD`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` when it initializes a new data volume. Editing `code/.env` does not change credentials or database settings already stored in an existing volume.
+If you do not know the old MySQL root password and do not need the data in the existing database, remove the old Compose volume. **This permanently deletes all data stored in that MySQL volume.**
 
-If you know the credentials already configured in MySQL, put those existing values back in `code/.env` and run `bash code/laravel/run.sh`. In particular, `MYSQL_ROOT_PASSWORD` must match the current MySQL root password for the health check to pass.
+1. Make sure `code/.env` exists. If it does not, run `./setup.sh` once to create it; the script exits after creating the file. Set the desired `DB_NAME`, `DB_USER`, `DB_PASSWORD`, and `MYSQL_ROOT_PASSWORD` values in `code/.env`.
+2. From the repository root, stop the Compose services and remove their volumes:
 
-If you want to set or reset the application user's password, set `DB_PASSWORD` in `code/.env` to the new value and connect to MySQL using the existing root password:
+   ```bash
+   docker compose --env-file code/.env -f code/docker-compose.yml down --volumes
+   ```
 
-```bash
-docker compose --env-file code/.env -f code/docker-compose.yml up -d mysql
-docker compose --env-file code/.env -f code/docker-compose.yml exec mysql mysql -u root -p
-```
+3. Start the application again:
 
-At the MySQL prompt, replace `student_app`, `student_management`, and `REPLACE_WITH_DB_PASSWORD` with the `DB_USER`, `DB_NAME`, and `DB_PASSWORD` values from `code/.env`, then run:
+   ```bash
+   ./setup.sh
+   ```
 
-```sql
-CREATE USER IF NOT EXISTS 'student_app'@'%' IDENTIFIED BY 'REPLACE_WITH_DB_PASSWORD';
-ALTER USER 'student_app'@'%' IDENTIFIED BY 'REPLACE_WITH_DB_PASSWORD';
-GRANT ALL PRIVILEGES ON student_management.* TO 'student_app'@'%';
-```
+   Compose creates a new MySQL volume and initializes its database and credentials from `code/.env`.
 
-Exit the MySQL prompt and run `bash code/laravel/run.sh` again. Do not change `MYSQL_ROOT_PASSWORD` unless you also change the root password in MySQL. If you do not know the existing root password, do not delete the data volume; recover administrator access or restore the original credentials first.
+Do not use this reset procedure if you need to keep the existing database data.
 
 ## Additional project documents
 
