@@ -92,7 +92,6 @@ This stops and removes the containers but preserves the MySQL data volume. Do no
 ## Troubleshooting
 
 - **Port is already in use:** Change `APP_HTTP_PORT` (default `8080`) or `MYSQL_PUBLISHED_PORT` (default `3306`) in `code/.env`, then rerun the setup script.
-- **Database connection fails after changing credentials:** MySQL initialization variables apply when a data volume is first created. Changing passwords in `.env` does not update an existing database user or root password.
 - **Check service status or logs:**
 
   ```bash
@@ -101,6 +100,29 @@ This stops and removes the containers but preserves the MySQL data volume. Do no
   docker compose --env-file code/.env -f code/docker-compose.yml logs nginx
   docker compose --env-file code/.env -f code/docker-compose.yml logs mysql
   ```
+
+### Existing MySQL volume or changed credentials
+
+MySQL applies `MYSQL_ROOT_PASSWORD`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` when it initializes a new data volume. Editing `code/.env` does not change credentials or database settings already stored in an existing volume.
+
+If you know the credentials already configured in MySQL, put those existing values back in `code/.env` and run `bash code/laravel/run.sh`. In particular, `MYSQL_ROOT_PASSWORD` must match the current MySQL root password for the health check to pass.
+
+If you want to set or reset the application user's password, set `DB_PASSWORD` in `code/.env` to the new value and connect to MySQL using the existing root password:
+
+```bash
+docker compose --env-file code/.env -f code/docker-compose.yml up -d mysql
+docker compose --env-file code/.env -f code/docker-compose.yml exec mysql mysql -u root -p
+```
+
+At the MySQL prompt, replace `student_app`, `student_management`, and `REPLACE_WITH_DB_PASSWORD` with the `DB_USER`, `DB_NAME`, and `DB_PASSWORD` values from `code/.env`, then run:
+
+```sql
+CREATE USER IF NOT EXISTS 'student_app'@'%' IDENTIFIED BY 'REPLACE_WITH_DB_PASSWORD';
+ALTER USER 'student_app'@'%' IDENTIFIED BY 'REPLACE_WITH_DB_PASSWORD';
+GRANT ALL PRIVILEGES ON student_management.* TO 'student_app'@'%';
+```
+
+Exit the MySQL prompt and run `bash code/laravel/run.sh` again. Do not change `MYSQL_ROOT_PASSWORD` unless you also change the root password in MySQL. If you do not know the existing root password, do not delete the data volume; recover administrator access or restore the original credentials first.
 
 ## Additional project documents
 
