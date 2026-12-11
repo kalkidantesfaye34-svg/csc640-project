@@ -3,9 +3,13 @@ set -Eeuo pipefail
 
 LARAVEL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CODE_DIR="$(dirname "$LARAVEL_DIR")"
+REPO_DIR="$(cd "$CODE_DIR/.." && pwd)"
 CODE_ENV="$CODE_DIR/.env"
 COMPOSE_FILE="$CODE_DIR/docker-compose.yml"
 COMPOSER_STATE="$LARAVEL_DIR/vendor/composer/installed.json"
+RESULTS_FILE="$REPO_DIR/tests/setup-results.md"
+TEST_OUTPUT="$(mktemp "${TMPDIR:-/tmp}/csc640-acceptance.XXXXXX")"
+trap 'rm -f -- "$TEST_OUTPUT"' EXIT
 
 if [[ ! -f "$CODE_ENV" ]]; then
     cp "$CODE_DIR/.env.example" "$CODE_ENV"
@@ -88,8 +92,36 @@ if [[ "$api_ready" -ne 1 ]]; then
     exit 1
 fi
 
-compose exec -T \
+test_status=0
+if compose exec -T \
     -e TEST_IMPLEMENTATION=laravel \
     -e API_BASE_URL=http://nginx/api \
     -e LARAVEL_APP_PATH=/var/www/html/code/laravel \
-    php php ../tests/acceptance.php
+    php php ../tests/acceptance.php 2>&1 | tee "$TEST_OUTPUT"; then
+    test_status=0
+else
+    test_status=$?
+fi
+
+if ! grep -q '^Total:' "$TEST_OUTPUT"; then
+    echo "Acceptance test summary was not found; results were not saved." >&2
+    if [[ "$test_status" -eq 0 ]]; then
+        exit 1
+    fi
+    exit "$test_status"
+fi
+
+{
+    printf '# Setup and Acceptance Test Results\n\n'
+    printf '**Run date:** %s\n\n' "$(date -u '+%Y-%m-%d %H:%M UTC')"
+    printf '```text\n'
+    grep -E '^(PASS:|FAIL:|Passed:|Failed:|Total:|ALL ACCEPTANCE TESTS PASSED!|SOME TESTS FAILED\.)' "$TEST_OUTPUT"
+    printf '```\n'
+} > "$RESULTS_FILE"
+
+printf '\nSaved acceptance results to %s\n' "$RESULTS_FILE"
+
+if [[ "$test_status" -ne 0 ]]; then
+    echo "Acceptance tests failed; review the saved results." >&2
+    exit "$test_status"
+fi

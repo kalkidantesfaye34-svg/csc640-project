@@ -33,9 +33,13 @@ Run the setup script:
 ./setup.sh
 ```
 
-On the first run, the script creates `code/.env` from the example and exits. Edit that file and replace the sample `DB_PASSWORD` and `MYSQL_ROOT_PASSWORD` values with unique passwords. Then run `./setup.sh` again. It installs Composer dependencies when needed, starts MySQL, PHP-FPM, and NGINX, applies database migrations, waits for the API to become healthy, and runs the acceptance tests.
+On the first run, the script creates `code/.env` from the example and exits. Edit `code/.env` and replace the sample `DB_PASSWORD` and `MYSQL_ROOT_PASSWORD` values with unique passwords. After editing the file, run [`code/laravel/run.sh`](./code/laravel/run.sh) to start the application and tests:
 
-The test summary is written to [`tests/setup-results.md`](./tests/setup-results.md). Keep `code/.env` private; it is ignored by Git.
+```bash
+bash code/laravel/run.sh
+```
+
+The runner installs Composer dependencies when needed, starts MySQL, PHP-FPM, and NGINX, applies migrations, waits for the API to become healthy, runs the acceptance tests, and saves their summary to [`tests/setup-results.md`](./tests/setup-results.md). The root `./setup.sh` script invokes this same runner. Keep `code/.env` private; it is ignored by Git.
 
 ## Access the API
 
