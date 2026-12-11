@@ -39,9 +39,9 @@ Both implementations will be preserved in the GitHub repository for comparison a
 
 ### Milestone 3 – Laravel REST API Implementation
 
-**Planned Date:** November 30, 2026  
-**Actual Date:** TBD  
-**Status:** Planned
+- **Planned Date:** November 30, 2026
+- **Actual Date:** November 30, 2026
+- **Status:** Completed
 
 - Reimplement the Stage 1 API using Laravel routes and controllers.
 - Create Eloquent models and appropriate relationships.
@@ -53,9 +53,9 @@ Both implementations will be preserved in the GitHub repository for comparison a
 
 ### Milestone 4 – Automation, Docker, and Documentation Publication
 
-**Planned Date:** December 8, 2026  
-**Actual Date:** TBD  
-**Status:** Planned
+- **Planned Date:** December 8, 2026
+- **Actual Date:** December 8, 2026
+- **Status:** Completed
 
 - Adapt a shell script and explain its purpose with references.
 - Configure Docker and Docker Compose for Laravel and its required services.
@@ -63,6 +63,16 @@ Both implementations will be preserved in the GitHub repository for comparison a
 - Adapt the Stage 1 API tutorial into a Hugo documentation website.
 - Create `comparison.md` explaining automation benefits, costs, remaining manual work, and links to test results.
 - Configure GitHub Actions to build and publish the Hugo website to GitHub Pages whenever changes are pushed.
+
+### Stretch Feature – React Course Planner
+
+- **Added to plan:** December 10, 2026, after the original milestones were planned
+- **Actual Date:** December 10, 2026
+- **Status:** Completed
+
+- Built a React and Vite frontend for student registration and sign-in, course management, assignment management, and grades.
+- Connected the frontend to the Laravel API using Bearer-token authentication.
+- Integrated the production frontend build with Docker and NGINX; Vite supports local frontend development.
 
 ## 4. Project Deliverables
 
@@ -91,12 +101,14 @@ Both implementations will be preserved in the GitHub repository for comparison a
 - Hugo documentation website.
 - `comparison.md`.
 - GitHub Actions workflow for GitHub Pages publication.
+- React and Vite Course Planner frontend integrated with the Laravel API and Docker/NGINX stack.
 
 ## 5. Repository Organization
 
 The project repository will organize the work into these main folders:
 
 - `code/` – Application code, scripts, Docker configuration, and supporting files.
+- `frontend/` – React application, Vite configuration, and frontend build.
 - `presentation/` – API tutorials, documentation source files, and comparison documentation.
 - `plan/` – Master project plan, Stage 1 plan, Stage 2 plan, and evaluations.
 - `tests/` – Acceptance tests and saved test results.
@@ -106,8 +118,9 @@ The root README will explain how to set up, run, and test the project.
 ## 6. Project Status
 
 - **Stage 1:** Completed.
-- **Stage 2:** Planned and in progress after Stage 1 submission.
-- **Final goal:** Preserve both runnable implementations, demonstrate their test results, and publish the project documentation through GitHub Pages.
+- **Stage 2 planned milestones:** Completed December 8, 2026.
+- **Stretch feature:** React Course Planner completed December 10, 2026.
+- **Final goal:** Preserve both runnable API implementations, provide the React course-management interface, demonstrate test results, and publish the project documentation through GitHub Pages.
 
 ## 7. Plan Maintenance
 

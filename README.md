@@ -153,3 +153,28 @@ hugo server
 ```
 
 No separate `hugo` build is needed; the server builds and serves the site directly from its source files. Open [http://localhost:1313](http://localhost:1313) in your browser. Stop the server with `Ctrl+C`.
+
+## Acknowledgments and references
+
+### Course materials
+
+The project draws on concepts from these course materials:
+
+- **ASE420:** [Module 1 — APIEC (OOP/software design, requirements, and testing)](https://github.com/nkuase/ase420/tree/main/module1/pdf/2.%20APIEC), [Module 1 — SOLID](https://github.com/nkuase/ase420/tree/main/module1/pdf/3.%20SOLID), [Module 2 — Design Patterns](https://github.com/nkuase/ase420/tree/main/module2/pdf/1.%20Design%20Patterns), and [Module 2 — Refactoring](https://github.com/nkuase/ase420/tree/main/module2/pdf/2.%20Refactoring).
+- **ASE285:** [Module 1 — High-level Languages (JavaScript, TypeScript, and React)](https://github.com/nkuase/ase285/tree/main/module1/pdf/1%20high%20level%20languages), [Module 1 — Software Process](https://github.com/nkuase/ase285/tree/main/module1/pdf/2%20software%20process), [Module 2 — Git](https://github.com/nkuase/ase285/tree/main/module2/pdf/git), [Module 2 — Security](https://github.com/nkuase/ase285/tree/main/module2/pdf/security), and [Module 3 — DevOps and Docker](https://github.com/nkuase/ase285/tree/main/module3/pdf/devops).
+
+### AI assistance
+
+ChatGPT (OpenAI) was used for assistance with code examples, debugging, and understanding implementation concepts. Suggestions were reviewed, adapted, and tested before being incorporated into the project.
+
+### Online technical references
+
+- [Laravel 12 documentation](https://laravel.com/docs/12.x)
+- [React documentation](https://react.dev/learn)
+- [Vite guide](https://vite.dev/guide/)
+- [Docker Compose documentation](https://docs.docker.com/compose/)
+- [MySQL 8.0 Reference Manual](https://dev.mysql.com/doc/refman/8.0/en/)
+- [NGINX Beginner's Guide](https://nginx.org/en/docs/beginners_guide.html)
+- [Hugo documentation](https://gohugo.io/documentation/)
+- [GitHub Actions documentation](https://docs.github.com/en/actions)
+- [Composer documentation](https://getcomposer.org/doc/)
